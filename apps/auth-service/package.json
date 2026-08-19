@@ -1,0 +1,44 @@
+{
+  "name": "@yes/auth-service",
+  "version": "0.0.1",
+  "private": true,
+
+  "scripts": {
+    "dev": "node src/main.ts",
+    "swagger": "npx ts-node src/swagger.ts"
+  },
+
+  "nx" : {
+    "name" : "auth-service",
+    "projectType" : "application",
+    "sourceRoot" : "apps/auth-service/src",
+    "targets" : {
+      "dev" : {
+        "executor" : "@nx/js:node",
+        "defaultConfiguration" : "development",
+        "dependsOn" :[
+          "build"
+        ],
+        "options" : {
+          "buildTarget" : "auth-service:build",
+          "runBuildTargetDependencies" : true
+
+      },
+      "configuration" : {
+        "development" : {
+          "buildTarget" : "auth-service:build:development"
+        },
+        "production" : {
+          "buildTarget" : "auth-service:build:production"
+        }
+      }
+    },
+    "test" : {
+      "options":{
+        "passWithNoTests": true
+      }
+    }
+  }
+
+  }
+}

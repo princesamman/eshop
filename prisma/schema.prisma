@@ -1,0 +1,275 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model images {
+  id      String  @id @default(auto()) @map("_id") @db.ObjectId
+  file_id String
+  url     String
+  userId  String? @db.ObjectId
+  shopId  String? @db.ObjectId
+
+  products   products? @relation(fields: [productsId], references: [id])
+  productsId String?   @db.ObjectId
+
+  users users? @relation(fields: [userId], references: [id])
+  shops shops? @relation(fields: [shopId], references: [id], onDelete: Cascade)
+}
+
+model users {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  email       String        @unique
+  password    String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  images      images[]
+  shopReviews shopReviews[]
+  addresses   address[]
+}
+
+model address {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  label     String   @default("home")
+  name      String
+  street    String
+  city      String
+  zip       String
+  country   String
+  isDefault Boolean  @default(false)
+  userId    String   @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model shopReviews {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Float
+  reviews   String?
+  shopId    String   @db.ObjectId
+  shop      shops    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model shops {
+  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  bio           String?
+  category      String
+  coverBanner   String?
+  address       String
+  opening_hours String?
+  website       String?
+  social_links  Json[]
+  rating        Float?        @default(0)
+  reviews       shopReviews[]
+  image         images[]
+  sellerId      String        @unique @db.ObjectId
+  seller        sellers       @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  products      products[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model sellers {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  email        String   @unique
+  phone_number String
+  country      String
+  password     String?
+  stripeId     String?
+  shop         shops?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  shopId       String?  @db.ObjectId
+}
+
+// site config
+
+model site_config {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  categories    String[]
+  subCategories Json
+}
+
+model discount_codes {
+  id            String @id @default(auto()) @map("_id") @db.ObjectId
+  public_name   String
+  discountType  String
+  discountValue Int
+  discountCode  String @unique
+  sellerId      String @db.ObjectId
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum ProductStatus {
+  active
+  draft
+  pending
+}
+
+model products {
+  id                    String        @id @default(auto()) @map("_id") @db.ObjectId
+  title                 String
+  slug                  String        @unique
+  category              String
+  subCategory           String
+  short_description     String
+  detailed_description  String
+  images                images[]
+  video_url             String?
+  tags                  String[]
+  brand                 String?
+  colors                String[]
+  sizes                 String[]
+  starting_date         DateTime?
+  ending_date           DateTime?
+  stock                 Int
+  sale_price            Float
+  regular_price         Float
+  rating                Float         @default(0)
+  totalSales            Int           @default(0)
+  warranty              String?
+  custom_specifications Json?
+  custom_properties     Json
+  isDeleted             Boolean       @default(false)
+  cash_on_delivery      String
+  discount_codes        String[]      @db.ObjectId
+  status                ProductStatus @default(active)
+  sellerId              String        @db.ObjectId
+  shopId                String        @db.ObjectId
+  shops                 shops         @relation(fields: [shopId], references: [id])
+  deletedAt             DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserAnalytics {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String   @unique
+  lastVisited     DateTime @default(now())
+  lastTrained     DateTime @default(now())
+  country         String?
+  city            String?
+  device          String?
+  actions         Action[]
+  recommendations String[] // Array of Product IDs for recommendations
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Embedded type for the actions array in MongoDB
+type Action {
+  productId String
+  shopId    String
+  action    String   // e.g., "view", "add_to_cart", "wishlist"
+  timestamp DateTime @default(now())
+}
+
+model ProductAnalytics {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId    String   @unique
+  shopId       String
+  views        Int      @default(0)
+  cartAdds     Int      @default(0)
+  wishlistAdds Int      @default(0)
+  purchases    Int      @default(0)
+  lastViewedAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Order Status Enum
+enum OrderStatus {
+  pending
+  confirmed
+  processing
+  shipped
+  out_for_delivery
+  delivered
+  cancelled
+  refunded
+}
+
+// Payment Status Enum
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  refunded
+}
+
+// Payment Method Enum
+enum PaymentMethod {
+  cod
+  stripe
+  razorpay
+  paypal
+}
+
+// Embedded type for order items in MongoDB
+type OrderItem {
+  productId    String
+  productTitle String
+  productSlug  String
+  productImage String?
+  shopId       String
+  shopName     String
+  quantity     Int
+  price        Float
+  regularPrice Float?
+  color        String?
+  size         String?
+}
+
+// Embedded type for shipping address
+type ShippingAddress {
+  fullName    String
+  phone       String
+  addressLine String
+  city        String
+  state       String
+  country     String
+  postalCode  String
+}
+
+// Orders Model
+model orders {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  orderNumber     String          @unique
+  userId          String          @db.ObjectId
+  shopId          String          @db.ObjectId
+  items           OrderItem[]
+  shippingAddress ShippingAddress
+  subtotal        Float
+  shippingCost    Float           @default(0)
+  discount        Float           @default(0)
+  discountCode    String?
+  tax             Float           @default(0)
+  total           Float
+  paymentMethod   PaymentMethod
+  paymentStatus   PaymentStatus   @default(pending)
+  paymentId       String?         // Stripe/Razorpay payment ID
+  orderStatus     OrderStatus     @default(pending)
+  notes           String?
+  trackingNumber  String?
+  estimatedDelivery DateTime?
+  deliveredAt     DateTime?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
